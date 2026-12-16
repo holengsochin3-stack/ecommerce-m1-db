@@ -4,7 +4,9 @@ import kh.edu.istad.ecommerce.dto.UserCreateRequest;
 import kh.edu.istad.ecommerce.dto.UserResponse;
 import kh.edu.istad.ecommerce.dto.UserUpdateRequest;
 import kh.edu.istad.ecommerce.mapper.UserMapper;
+import kh.edu.istad.ecommerce.model.Customer;
 import kh.edu.istad.ecommerce.model.User;
+import kh.edu.istad.ecommerce.repository.CustomerRepository;
 import kh.edu.istad.ecommerce.repository.UserRepository;
 import kh.edu.istad.ecommerce.service.UserService;
 import lombok.RequiredArgsConstructor;
@@ -22,6 +24,7 @@ import java.util.UUID;
 public class    UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
+    private final CustomerRepository customerRepository;
     private final UserMapper userMapper;
 
     @Override
@@ -55,16 +58,28 @@ public class    UserServiceImpl implements UserService {
                 ));
         userRepository.delete(user);
     }
-
     @Override
     public UserResponse create(UserCreateRequest userCreateRequest) {
-        User user = userMapper.MapUserCreateRequestToUser(userCreateRequest);
+        validateUsername(userCreateRequest.username());
+        validateEmail(userCreateRequest.email());
+        validatePhoneNumber(userCreateRequest.phoneNumber());
+
+        User user = userMapper.mapUserCreateRequestToUser(userCreateRequest);
         user.setIsActive(true);
 
         User savedUser = userRepository.save(user);
-        log.info("After saving user: {}", user.getId()); // We use "@Slf4j" for log
+        log.info("After saving user: {}", user.getId()); // @Slf4j
 
-        return userMapper.MapUserToUserResponse(savedUser);
+        // Auto create customer for this user
+        Customer customer = new Customer();
+        customer.setUser(savedUser);
+        customer.setEmail(userCreateRequest.email());
+        customer.setPhoneNumber(userCreateRequest.phoneNumber());
+        customer.setIsDeleted(false);
+
+        customerRepository.save(customer);
+
+        return userMapper.mapUserToUserResponse(savedUser);
     }
 
     @Override
@@ -85,4 +100,41 @@ public class    UserServiceImpl implements UserService {
                 ));
     }
 
+    // ----- write private logic here
+    private void validateUsername(String username) {
+        // Validate username
+        //        if (userRepository.existsByUsername(userCreateRequest.username())) {
+        //            throw new ResponseStatusException(
+        //                    HttpStatus.CONFLICT,
+        //                    "Username already exists"
+        //            );
+        //        }
+
+        userRepository.findByUsernameAndIsActiveTrue(username)
+                .ifPresent((user) -> {
+                    throw new ResponseStatusException(
+                            HttpStatus.CONFLICT,
+                            "Username already exists"
+                    );
+                });
+    }
+
+    private void validateEmail(String email) {
+        if (customerRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already exists"
+            );
+        }
+    }
+
+    private void validatePhoneNumber(String phoneNumber) {
+        if (customerRepository.existsByPhoneNumber(phoneNumber)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Phone number already exists"
+            );
+        }
+    }
+   
 }

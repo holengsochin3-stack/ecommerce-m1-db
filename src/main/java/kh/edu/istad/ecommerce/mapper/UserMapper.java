@@ -24,4 +24,7 @@ public interface UserMapper {
     @BeanMapping(nullValuePropertyMappingStrategy = NullValuePropertyMappingStrategy.IGNORE)
     void MapUserUpdateRequestToUser(UserUpdateRequest userUpdateRequest, @MappingTarget User user);
 
+    User mapUserCreateRequestToUser(UserCreateRequest userCreateRequest);
+
+    UserResponse mapUserToUserResponse(User savedUser);
 }
